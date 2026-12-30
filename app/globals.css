@@ -122,90 +122,245 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Info cube — four content faces on a cube that turns a quarter step each time
-   the content advances, so a face genuinely rotates into view. At rest the
-   visible face sits square to the viewer.
+   Journey — the home page. One tall, empty scroll track; everything visible
+   sits in a fixed stage: the WebGL scene at the back, the copy over it.
 --------------------------------------------------------------------------- */
 
-.cube-scene {
-  perspective: 1400px;
-  perspective-origin: 50% 50%;
-}
-
-.cube {
+.journey {
   position: relative;
-  width: var(--cube-size);
-  height: var(--cube-size);
-  transform-style: preserve-3d;
-  transform: rotateY(var(--turn, 0deg));
-  transition: transform 900ms cubic-bezier(0.62, 0.03, 0.2, 1);
+  background: #030407;
 }
 
-.cube-face {
+.journey-stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: #f4f2ee;
+  /* Stand-in backdrop per world, seen until (or unless) the scene draws. */
+  background-color: #030407;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  transition: color 250ms ease, background-color 700ms ease;
+}
+
+.journey-stage[data-world="1"] { background-color: #2b1622; }
+.journey-stage[data-world="2"] { background-color: #052029; }
+.journey-stage[data-world="3"] { background-color: #eceae6; }
+.journey-stage[data-world="4"] { background-color: #020308; }
+
+/* The white hall is the one world that needs dark ink. */
+.journey-stage[data-tone="dark"] { color: #15161b; }
+
+.journey-stage a:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 6px;
+}
+
+.journey-canvas {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 1400ms ease;
+}
+
+.journey-canvas[data-ready="true"] { opacity: 1; }
+
+/* Chapters ---------------------------------------------------------------- */
+
+.journey-chapter {
   position: absolute;
   inset: 0;
   display: flex;
-  flex-direction: column;
-  backface-visibility: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
-  padding: 1.75rem;
-  overflow: hidden;
-  background:
-    linear-gradient(160deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.015)),
-    rgba(10, 8, 22, 0.92);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  align-items: flex-end;
+  padding: clamp(1.5rem, 6vw, 6rem);
+  padding-bottom: clamp(5.5rem, 15vh, 9.5rem);
+  pointer-events: none;
 }
 
-/* Shading is a real element rather than ::after so its opacity can follow
-   which face is currently front — a fixed per-face value would light the
-   wrong face once the cube turns. */
-.cube-shade {
+.journey-block {
+  position: relative;
+  width: 100%;
+  max-width: 36rem;
+  will-change: opacity, transform;
+}
+
+/* Soft backing so the copy holds against whatever the scene is doing. */
+.journey-scrim {
+  position: absolute;
+  inset: -40% -55% -75% -45%;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.58), transparent);
+  pointer-events: none;
+}
+
+.journey-stage[data-tone="dark"] .journey-scrim {
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.75), transparent);
+}
+
+.journey-eyebrow {
+  margin-bottom: 1.4rem;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+
+.journey-name {
+  font-size: clamp(3.75rem, 11.5vw, 10.5rem);
+  font-weight: 500;
+  line-height: 0.9;
+  letter-spacing: -0.045em;
+}
+
+.journey-title {
+  font-size: clamp(2.25rem, 5.2vw, 4.5rem);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.journey-body {
+  margin-top: 1.5rem;
+  max-width: 30rem;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  opacity: 0.82;
+}
+
+.journey-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid color-mix(in oklab, currentColor 20%, transparent);
+  font-size: 1.375rem;
+  letter-spacing: -0.01em;
+  transition: padding 300ms ease;
+}
+
+.journey-link:hover { padding-left: 0.6rem; }
+
+/* HUD --------------------------------------------------------------------- */
+
+.journey-hud {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  padding: 1.5rem clamp(1.5rem, 6vw, 6rem);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.journey-hud-top { top: 0; }
+.journey-hud-bottom { bottom: 0; }
+
+.journey-hud a {
+  opacity: 0.75;
+  transition: opacity 200ms ease;
+}
+
+.journey-hud a:hover { opacity: 1; }
+
+.journey-scroll-line {
+  position: relative;
+  display: block;
+  width: 3rem;
+  height: 1px;
+  overflow: hidden;
+  background: color-mix(in oklab, currentColor 30%, transparent);
+}
+
+.journey-scroll-line::after {
+  content: "";
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  background: rgba(3, 2, 10, 0.85);
-  transition: opacity 900ms ease;
+  background: currentColor;
+  animation: journey-scroll-line 2.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 
-.cube-front  { transform: translateZ(calc(var(--cube-size) / 2)); }
-.cube-right  { transform: rotateY(90deg)   translateZ(calc(var(--cube-size) / 2)); }
-.cube-back   { transform: rotateY(180deg)  translateZ(calc(var(--cube-size) / 2)); }
-.cube-left   { transform: rotateY(-90deg)  translateZ(calc(var(--cube-size) / 2)); }
-.cube-top    { transform: rotateX(90deg)   translateZ(calc(var(--cube-size) / 2)); }
-.cube-bottom { transform: rotateX(-90deg)  translateZ(calc(var(--cube-size) / 2)); }
-
-.cube-top,
-.cube-bottom {
-  background:
-    linear-gradient(160deg, rgba(167, 139, 250, 0.16), rgba(10, 8, 22, 0.95));
+@keyframes journey-scroll-line {
+  0%   { transform: translateX(-100%); }
+  60%  { transform: translateX(100%); }
+  100% { transform: translateX(100%); }
 }
 
-.cube-shadow {
+.journey-rail {
   position: absolute;
-  left: 50%;
-  bottom: 4%;
-  width: 78%;
-  height: 12%;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(76, 29, 149, 0.5), transparent 70%);
-  filter: blur(14px);
-  pointer-events: none;
+  top: 50%;
+  right: clamp(1rem, 2.4vw, 2.25rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.9rem;
+  padding-right: 0.9rem;
+  transform: translateY(-50%);
 }
 
-/* Non-text content (logos, links) can't scramble, so it resolves with a short
-   rise instead — timed to land as the rotation settles. */
-@keyframes face-rise {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: none; }
+.journey-rail-track {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in oklab, currentColor 18%, transparent);
 }
 
-.face-rise {
-  animation: face-rise 420ms ease-out both;
+.journey-rail-fill {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  transform: scaleY(0);
+  transform-origin: top;
+}
+
+.journey-tick {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 0;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.625rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+
+.journey-tick-mark {
+  display: block;
+  width: 0.75rem;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.4;
+  transition: width 400ms ease, opacity 400ms ease;
+}
+
+.journey-tick-label {
+  opacity: 0;
+  transform: translateX(6px);
+  transition: opacity 300ms ease, transform 300ms ease;
+}
+
+.journey-tick[aria-current] .journey-tick-mark {
+  width: 2rem;
+  opacity: 1;
+}
+
+.journey-tick:hover .journey-tick-label,
+.journey-tick:focus-visible .journey-tick-label,
+.journey-tick[aria-current] .journey-tick-label {
+  opacity: 0.8;
+  transform: none;
+}
+
+@media (max-width: 640px) {
+  .journey-tick-label { display: none; }
+  .journey-hud { letter-spacing: 0.22em; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cube { transition: none; }
-  .face-rise { animation: none; }
+  .journey-scroll-line::after { animation: none; }
+  .journey-link { transition: none; }
 }
