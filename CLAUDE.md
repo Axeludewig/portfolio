@@ -28,7 +28,8 @@ A scroll-driven flight through five worlds, each entered through a doorway in th
 - **`Journey.tsx`** — the page. One tall, empty scroll track with a fixed stage: the WebGL canvas at the back, the copy (plain DOM) over it. Its rAF loop turns scroll into `journey.u` (position in chapters, 0–4, eased) and fades each chapter's copy in and out. The canvas is loaded with `next/dynamic` (`ssr: false`); if WebGL is unavailable an error boundary drops the scene and the copy stands on a per-world background colour.
 - **`timeline.ts`** — everything both halves share: `CHAPTERS`, world length, `travel(u)` (the camera lingers mid-world and rushes at doorways), the doorway openings (`DOORWAYS`), and the mutable `journey` state. Not React state: it changes every frame.
 - **`Director.tsx`** — moves the camera and renders. Each world is its own `THREE.Scene` sharing one camera. Every frame the worlds in view are drawn farthest first, each into its own render target and only inside the screen rectangle of the doorway it is seen through; a doorway's surface (`Doorway.tsx`) samples the next world's target in screen space. Crossing a doorway is then just a change of which scene is "current". A final full-screen pass grades the picture (streaks while rushing, vignette, sRGB, grain).
-- **`worlds/*.tsx`** — one file per world; almost all of the look is GLSL in that file. Shared chunks are in `glsl.ts`. To add a world: add it to `CHAPTERS`, `DOORWAYS` and `WORLDS` (in `Director.tsx`), and give the previous world a `DoorwaySurface`.
+- **`worlds/*.tsx`** — one file per world; almost all of the look is GLSL in that file. Shared chunks are in `glsl.ts`. To add a world: add it to `CHAPTERS`, `DOORWAYS` and `WORLDS` (in `Director.tsx`), and give the previous world a `DoorwaySurface`. A doorway shows the next world as it is unless it is given a `fragmentShader` of its own built on `DOORWAY_VIEW` (the dunes' gate has one); whatever that adds must be gone by the time the camera reaches the surface.
+- **`worlds/dunes/`** — the one world too big for a file: `Dunes.tsx` is the sky and the arrangement, the folder holds its parts (`Sand`, `Obelisks`, `Gate`, `Eagles`, `Motes`). `layout.ts` says where everything stands, and both the geometry and the shaders read it: the long shadows are worked out per pixel from those numbers (`LIGHT` in `dunes/glsl.ts`), not with a shadow map. `masonry.ts` builds the worn blocks; `stoneNoise.ts` bakes the noise the stone's surface is made of into a small 3D texture.
 
 Things that are easy to get wrong here:
 
@@ -36,6 +37,8 @@ Things that are easy to get wrong here:
 - **Per-frame state lives outside React**: module-level objects (`journey`, `shared`, a world's own uniforms) or refs, mutated inside `useFrame`. That keeps `react-hooks/immutability` satisfied without overrides; `eslint.config.mjs` has none, keep it that way.
 - Layouts use the seeded PRNG in `random.ts`, not `Math.random()` (render purity).
 - Colours in shaders are authored in sRGB through the `SRGB()` macro and lit in linear space; the render targets are sRGB-encoded 8-bit.
+- GLSL ES 3.00 reserves ordinary-looking words (`half`, `flat`, `cast`, `sample`, `filter`, `input`, `output`, …). A shader that uses one as a name does not compile and its mesh simply is not drawn; the error is only in the browser console.
+- **Don't loop over a uniform array in a fragment shader.** On ANGLE/Metal a 12-pass loop over the shadow-casters cost several times what the same code costs written out; `dunes/glsl.ts` generates one call per caster instead (`CASTS`). For the same reason of cost, layers of noise worked out per pixel belong in a texture (`dunes/stoneNoise.ts`).
 
 ### UI system
 

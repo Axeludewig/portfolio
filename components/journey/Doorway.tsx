@@ -16,33 +16,62 @@ import Shader from "./Shader";
  */
 
 const vertexShader = /* glsl */ `
+  varying vec3 vPlace;
+  varying vec3 vWorld;
+
   void main() {
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vPlace = position;
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    vWorld = world.xyz;
+    gl_Position = projectionMatrix * viewMatrix * world;
   }
 `;
 
-const fragmentShader = /* glsl */ `
+/**
+ * For a doorway that wants a surface of its own: \`beyond\` is the next world
+ * as seen through this pixel, or through one a few pixels away. vPlace is
+ * the fragment's position on the doorway, vWorld in the world.
+ *
+ * Whatever such a surface does has to die away as the camera reaches it: at
+ * the crossing the picture must be the next world and nothing else.
+ */
+export const DOORWAY_VIEW = /* glsl */ `
   uniform sampler2D uNext;
   uniform vec2 uResolution;
   uniform float uNextReady;
   uniform vec3 uTint;
 
+  varying vec3 vPlace;
+  varying vec3 vWorld;
+
+  vec3 beyond(vec2 shift) {
+    vec2 uv = (gl_FragCoord.xy + shift) / uResolution;
+    return mix(uTint, texture2D(uNext, uv).rgb, uNextReady);
+  }
+`;
+
+const plainFragment = /* glsl */ `
+  ${DOORWAY_VIEW}
+
   void main() {
-    vec2 uv = gl_FragCoord.xy / uResolution;
-    vec3 col = mix(uTint, texture2D(uNext, uv).rgb, uNextReady);
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(beyond(vec2(0.0)), 1.0);
   }
 `;
 
 export default function DoorwaySurface({
 	tint,
 	children,
+	fragmentShader = plainFragment,
+	uniforms: own,
 	...props
 }: {
 	/** Stand-in colour for when the doorway is too deep in the chain to render. */
 	tint: string;
 	/** The geometry of the opening. */
 	children: React.ReactNode;
+	/** A surface of its own, built on DOORWAY_VIEW, with whatever uniforms it needs. */
+	fragmentShader?: string;
+	uniforms?: Record<string, THREE.IUniform>;
 } & Omit<ThreeElements["mesh"], "children">) {
 	const uniforms = useMemo(
 		() => ({
@@ -50,8 +79,9 @@ export default function DoorwaySurface({
 			uResolution: shared.uResolution,
 			uNextReady: shared.uNextReady,
 			uTint: { value: new THREE.Color(tint) },
+			...own,
 		}),
-		[tint],
+		[tint, own],
 	);
 
 	return (
