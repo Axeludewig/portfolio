@@ -29,6 +29,8 @@ import {
 // loads after the copy has painted.
 const JourneyCanvas = dynamic(() => import("./JourneyCanvas"), { ssr: false });
 
+// Hidden for now: set to true to show the LinkedIn links again.
+const SHOW_LINKEDIN = false;
 const LINKEDIN = "https://www.linkedin.com/in/axeludewig/";
 
 const STACK = [
@@ -296,17 +298,19 @@ export default function Journey() {
 					<Chapter index={4} label="Elsewhere">
 						<h2 className="journey-title">Where to find me</h2>
 						<ul className="mt-8 max-w-md border-t border-current/20">
-							<li>
-								<a
-									href={LINKEDIN}
-									target="_blank"
-									rel="noopener noreferrer"
-									className="journey-link"
-								>
-									LinkedIn
-									<ArrowUpRight aria-hidden className="size-5" />
-								</a>
-							</li>
+							{SHOW_LINKEDIN && (
+								<li>
+									<a
+										href={LINKEDIN}
+										target="_blank"
+										rel="noopener noreferrer"
+										className="journey-link"
+									>
+										LinkedIn
+										<ArrowUpRight aria-hidden className="size-5" />
+									</a>
+								</li>
+							)}
 							<li>
 								<Link href="/blog" className="journey-link">
 									Blog
@@ -334,9 +338,11 @@ export default function Journey() {
 					</a>
 					<nav aria-label="Site" className="ml-auto flex gap-6 sm:gap-8">
 						<Link href="/blog">Blog</Link>
-						<a href={LINKEDIN} target="_blank" rel="noopener noreferrer">
-							LinkedIn
-						</a>
+						{SHOW_LINKEDIN && (
+							<a href={LINKEDIN} target="_blank" rel="noopener noreferrer">
+								LinkedIn
+							</a>
+						)}
 					</nav>
 				</header>
 
